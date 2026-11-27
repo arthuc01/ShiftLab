@@ -37,3 +37,5 @@ Vendored topology-only prediction engine from arthuc01/NMRpredictor commit dc74e
 Legacy CML export now passes InChI as a query parameter rather than a double-encoded path segment, avoiding the encoded-slash path rejection. Direct download links are visible immediately after compound resolution. Live server acceptance and CORS remain unverified; newer REST API migration is outstanding.
 
 Integral analysis suggests the simplest positive integer ratio fitting all measured areas within 5% relative deviation, with smallest count at most 6 and largest at most 24. Applying it calibrates the measured integrals rather than rounding or changing raw areas. The suggested ratio is relative, not an absolute proton count.
+
+Optional cross-origin reference connection: see proxy/README.md. A dedicated downloaded-CML importer opens records as comparison panes without changing the active experimental spectrum. Proxy deployment and live CORS testing remain outstanding.
