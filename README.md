@@ -32,3 +32,6 @@ Raw FIDs and the synthetic example automatically run zero filling, exponential a
 
 ## NMRpredictor integration
 Vendored topology-only prediction engine from arthuc01/NMRpredictor commit dc74e2b74b2e2156229532ca653c4dd31caf211a (Apache-2.0; UI bootstrap removed). Predict 1H/13C profiles and HSQC/COSY simulated matrices locally from SMILES and solvent. NOESY/CACTUS and molecular drawing not included. Assignment suggestions rank predicted groups by shift proximity only (0.65 ppm proton, 12 ppm carbon); for proton use integral regions when present, otherwise peak lines. User selects tentative assignments; no global matching, no calibrated probabilities, no integration/multiplicity scoring or 2D evidence yet. Atom numbers refer to predictor SMILES parser order. Predictions and tentative labels saved in project archives. No external data sent for prediction.
+
+## Database URL correction
+Legacy CML export now passes InChI as a query parameter rather than a double-encoded path segment, avoiding the encoded-slash path rejection. Direct download links are visible immediately after compound resolution. Live server acceptance and CORS remain unverified; newer REST API migration is outstanding.
