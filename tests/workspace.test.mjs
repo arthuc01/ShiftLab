@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import {pack,unpack,unpackWorkspace} from "../src/project.mjs";import {spectrumInfo} from "../src/inspector.mjs";
+test("workspace and original metadata survive archive",()=>{let s=[{name:"H",x:[1,2],y:[3,4],reference:{solvent:"CDCl3"},userMetadata:{solvent:"DMSO"}}],w={name:"Aspirin",notes:"Sample 1",active:0,pinned:[0],overlay:true};let b=pack(s,w);assert.deepEqual(unpack(b),s);assert.deepEqual(unpackWorkspace(b),{spectra:s,workspace:w});assert.equal(spectrumInfo(s[0]).solvent,"DMSO");assert.equal(s[0].reference.solvent,"CDCl3");});
+test("legacy archive remains readable",()=>{let s=[{name:"old",x:[1],y:[2]}];assert.equal(unpackWorkspace(pack(s)).workspace.active,0);});
