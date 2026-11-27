@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import {autoProcess,robustBaseline,phaseEstimate} from "../src/automatic.mjs";import {demo} from "../src/nmr.mjs";
+test("automatic synthetic processing preserves FID and recovers resonance groups",()=>{let fid=demo(),copy=fid.re.slice(),s=autoProcess(fid);assert.deepEqual(fid.re,copy);assert.equal(s.params.size,8192);for(let p of [1.26,2.05,4.10])assert.ok(s.peaks.some(q=>Math.abs(q.ppm-p)<.04));assert.ok(s.integrals.length>=3);assert.equal(s.params.ref,0);});
+test("phase estimate handles inverted positive peak",()=>{let p=phaseEstimate([0,-2,0],[0,0,0]);let t=(p.ph0+p.ph1*(1/3-.5))*Math.PI/180;assert.ok(Math.cos(t)<-.95);});
+test("constant baseline removed",()=>{assert.ok(robustBaseline(Array(128).fill(5)).every(v=>Math.abs(v)<1e-10));});
