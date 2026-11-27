@@ -20,3 +20,6 @@ See ROADMAP.md for acceptance gates.
 
 ## Alpha iteration 2
 Project files now use SLN2: a UTF-8 STAR/NEF extension header plus little-endian float64 binary spectral blocks. Legacy JSON projects remain readable. This is a custom container, not standard NEF interchange. Metadata export contains archive-local byte offsets. Multiplet suggestions use spacing/intensity heuristics, and zero-order phase optimisation assumes positive absorptive peaks. Processing history is recorded on manual reprocessing. JCAMP multiline extraction corrected. Fractional Bruker delay remains unsupported and experimental raw imports are not reference-validated.
+
+## Alpha iteration 3
+Experimental processed Bruker 2rr import (int32 XDIM blocks), signed marching-squares contours, adjustable contour threshold, 2D local-extremum picking, sum projections, synthetic 2D example. Raw 2D ser processing and vendor validation remain outstanding. 2D peak coordinates persist in project archives but not standard NEF export. No 2D zoom yet.

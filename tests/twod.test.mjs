@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import {bruker2rr,contours,pick2d,projections} from "../src/twod.mjs";
+test("blocked 2rr with padded edge",()=>{let b=new ArrayBuffer(32),d=new DataView(b);[1,2,4,5,3,0,6,0].forEach((v,i)=>d.setInt32(i*4,v,true));let p="##$SI= 3\n##$XDIM= 2\n##$SF= 400\n##$SW_p= 1200\n##$OFFSET= 3",q="##$SI= 2\n##$XDIM= 2\n##$SF= 100\n##$SW_p= 2000\n##$OFFSET= 30";let m=bruker2rr(b,p,q);assert.deepEqual(m.z,[[1,2,3],[4,5,6]]);assert.deepEqual(m.x,[3,2,1]);assert.deepEqual(m.y,[30,20]);});
+test("linear contour",()=>{let s=contours({x:[0,1],y:[0,1],z:[[0,2],[0,2]]},1);assert.equal(s.length,1);assert.ok(s[0].every(p=>p[0]===.5));});
+test("signed 2d extrema and sums",()=>{let m={x:[3,2,1],y:[4,3,2],z:[[0,0,0],[0,-5,0],[0,0,0]]};assert.equal(pick2d(m)[0].height,-5);assert.deepEqual(projections(m).x.y,[0,-5,0]);});
