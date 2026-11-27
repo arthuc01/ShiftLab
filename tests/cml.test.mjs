@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import {decodeCML,mergePeaks} from "../src/reference.mjs";
+test("XML encoding respected",()=>{let b=Uint8Array.from([...Buffer.from('<?xml version="1.0" encoding="ISO-8859-1"?>'),233]);assert.ok(decodeCML(b).endsWith("é"));});
+test("merge unassigned and assigned duplicate records",()=>{let p={ppm:126,multiplicity:"D",height:1,reportedHeight:null};let r=mergePeaks([{...p,id:"p0",assignment:""},{...p,id:"p9",assignment:"a3"}]);assert.equal(r.length,1);assert.equal(r[0].assignment,"a3");assert.deepEqual(r[0].sourceIds,["p0","p9"]);});
+test("conflicting assigned peaks remain distinct",()=>{let p={ppm:126,multiplicity:"D",height:1,reportedHeight:null};assert.equal(mergePeaks([{...p,id:"p0",assignment:"a2"},{...p,id:"p1",assignment:"a3"}]).length,2);});
