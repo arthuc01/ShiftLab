@@ -1,0 +1,2 @@
+export function ratios(regions,reference=-1,target=1){let a=regions.map(r=>r.area);let base=reference>=0?a[reference]:Math.min(...a.filter(v=>v>0&&Number.isFinite(v)));return a.map(v=>Number.isFinite(base)&&base>0&&v>0&&target>0?v/base*target:null);}
+export function addRegion(regions,lo,hi,area){if(![lo,hi,area].every(Number.isFinite)||hi<=lo)throw Error("Invalid integral region");if(regions.some(r=>lo<r.hi&&hi>r.lo))throw Error("Integral regions overlap; delete the old region first");return [...regions,{lo,hi,area,label:""}];}

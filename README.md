@@ -23,3 +23,6 @@ Project files now use SLN2: a UTF-8 STAR/NEF extension header plus little-endian
 
 ## Alpha iteration 3
 Experimental processed Bruker 2rr import (int32 XDIM blocks), signed marching-squares contours, adjustable contour threshold, 2D local-extremum picking, sum projections, synthetic 2D example. Raw 2D ser processing and vendor validation remain outstanding. 2D peak coordinates persist in project archives but not standard NEF export. No 2D zoom yet.
+
+## Workspace update
+Drag integration mode, labelled region brackets, automatic smallest-positive ratios and user-calibrated reference ratios. Nonpositive areas excluded; overlapping regions rejected. Open/close comparison panes from the project navigator; click title to activate. Reference lookup resolves names via PubChem then uses NMRshiftDB's documented exportcmlbyinchi interface; CML peak lists are displayed as sticks, not experimental traces. Browser CORS and live response schema not verified; if retrieval fails, download CML and import manually. Pane previews are not independently editable and pane layout is not persisted. No automated experimental-status classification.
