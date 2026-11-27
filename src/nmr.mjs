@@ -9,9 +9,9 @@ export function fft(re,im,inverse=false){
 export function process(fid,p={}){
  const n=2**Math.ceil(Math.log2(Math.max(2,fid.re.length,p.size||0)));if(n>2**20)throw Error("Transform exceeds 1M points");
  const a=new Float64Array(n),b=new Float64Array(n),sw=fid.sw,mhz=fid.mhz,delay=p.delay??0;
- if(!(sw>0&&mhz>0&&delay>=0&&delay<fid.re.length))throw Error("Invalid acquisition parameters");
+ if(!(sw>0&&mhz>0&&delay>=0&&delay<fid.re.length&&fid.re.length===fid.im.length&&Number.isFinite(fid.center??0)))throw Error("Invalid acquisition parameters");
  // Integer delay only; fractional Bruker group delay requires validation.
- if(!Number.isInteger(delay))throw Error("Fractional digital filter delay is not supported");
+ if(!Number.isInteger(delay))throw Error("Fractional digital filter delay is not supported; use processed vendor data for reliable results");
  for(let i=0;i<fid.re.length-delay;i++){let w=Math.exp(-Math.PI*(p.lb||0)*i/sw);a[i]=fid.re[i+delay]*w;b[i]=fid.im[i+delay]*w;}
  let [r,q]=fft(a,b);let x=[],y=[],imag=[];
  for(let i=0;i<n;i++){let k=(i+n/2)%n,t=((p.ph0||0)+(p.ph1||0)*(i/n-.5))*Math.PI/180;

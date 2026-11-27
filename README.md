@@ -17,3 +17,6 @@ Enable GitHub Pages from Settings → Pages → Deploy from a branch → main �
 ## Scientific limitations
 This is an initial prototype spanning parts of the 0.1–0.3 roadmap, not a validated v0.3 release. No fractional group delay, vendor quadrature verification, compressed JCAMP, ZIP, JEOL/Varian, native 2D processing or contours, automatic phasing, multiplet fitting, chemical drawing, NMReDATA, NEF import or validated NEF interoperability yet. NEF export uses an extension for peak data and is not the canonical persistence layer; project JSON is. No clinical or quantitative use before validation. Synthetic tests do not establish vendor correctness. Files stay local; the reference link opens a third-party site.
 See ROADMAP.md for acceptance gates.
+
+## Alpha iteration 2
+Project files now use SLN2: a UTF-8 STAR/NEF extension header plus little-endian float64 binary spectral blocks. Legacy JSON projects remain readable. This is a custom container, not standard NEF interchange. Metadata export contains archive-local byte offsets. Multiplet suggestions use spacing/intensity heuristics, and zero-order phase optimisation assumes positive absorptive peaks. Processing history is recorded on manual reprocessing. JCAMP multiline extraction corrected. Fractional Bruker delay remains unsupported and experimental raw imports are not reference-validated.
