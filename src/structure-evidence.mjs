@@ -42,14 +42,14 @@ function checkCorrelations(peaks,first,second,expected,{kind="HSQC",hTolerance=.
   if(peaks.length>400)throw Error("Maximum 400 curated 2D peaks");
   if(!(hTolerance>0&&cTolerance>0&&Number.isFinite(hTolerance)&&Number.isFinite(cTolerance)))throw Error("Invalid 2D tolerances");
   if(!peaks.every(p=>Number.isFinite(p.ppm)&&Number.isFinite(p.ppm2)))throw Error("Invalid 2D peak coordinates");
-  const candidates=(r,x,t)=>r.rows.filter(q=>q.match&&Math.abs(q.observed.ppm-x)<=t).map(q=>q.match.signalId);
+  const candidates=(r,x,t)=>r.rows.filter(q=>Math.abs(q.observed.ppm-x)<=t);
   const key=(a,b)=>kind==="COSY"?[a,b].sort().join("|"):a+"|"+b;
   const expectedKeys=new Set(expected.filter(p=>!p.diagonal).map(p=>kind==="COSY"?key(p.signalAId,p.signalBId):key(p.protonSignalId,p.carbonSignalId)));
   const rows=peaks.map(p=>{
     if(kind==="COSY"&&Math.abs(p.ppm-p.ppm2)<=hTolerance)return {ppm:p.ppm,ppm2:p.ppm2,status:"diagonal excluded",pairs:[]};
     const a=candidates(first,p.ppm,hTolerance),b=candidates(second,p.ppm2,kind==="COSY"?hTolerance:cTolerance);
-    const pairs=a.flatMap(x=>b.map(y=>({first:x,second:y,expected:expectedKeys.has(key(x,y))})));
-    const status=!pairs.length?"unmapped":pairs.length>1?"ambiguous":pairs[0].expected?"consistent":"not predicted";
+    const pairs=a.filter(q=>q.match).flatMap(x=>b.filter(q=>q.match).map(y=>({first:x.match.signalId,second:y.match.signalId,expected:expectedKeys.has(key(x.match.signalId,y.match.signalId))})));
+    const status=!a.length||!b.length?"unmapped":a.length>1||b.length>1?"ambiguous":!pairs.length?"unassigned":pairs[0].expected?"consistent":"not predicted";
     return {ppm:p.ppm,ppm2:p.ppm2,status,pairs};
   });
   const counts={};for(const r of rows)counts[r.status]=(counts[r.status]||0)+1;
