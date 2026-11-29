@@ -1,15 +1,17 @@
-import {matchSignals,checkCorrelations} from "./structure-evidence.mjs";
+import {compareEvidence} from "./evidence-comparison.mjs";
 import {predict} from "./prediction.mjs";
 import {spectrumInfo} from "./inspector.mjs";
 const el=(tag,t)=>{const e=document.createElement(tag);if(t!==undefined)e.textContent=t;return e;};
 export function evidencePanel(root,getProject){
   let report=null;const choices={};
   const desc=el("p","Test a proposed SMILES against curated experimental resonance groups and cross-peaks. Select records from the same sample; confirm experiment types and axes.");
-  const form=el("div"),output=el("div"),msg=el("p"),run=el("button","Evaluate structure"),save=el("button","Export evidence JSON");
+  const form=el("div"),output=el("div"),msg=el("p"),run=el("button","Compare structures"),save=el("button","Export evidence JSON");
   for(const [key,name] of [["h","1H (integral regions required)"],["c","13C (one peak per resonance)"],["hsqc","HSQC (F2 H, F1 C)"],["cosy","COSY (F2 H, F1 H)"]]){
     const label=el("label",name),select=el("select");choices[key]=select;label.append(select);form.append(label);
     select.onchange=()=>invalidate();
   }
+  const alternatives=el("textarea");alternatives.rows=3;alternatives.placeholder="One alternative SMILES per line (up to 7)";alternatives.oninput=()=>invalidate();const altLabel=el("label","Competing structures (optional)");altLabel.append(alternatives);form.append(altLabel);
+  const refine=el("input");refine.type="checkbox";refine.checked=true;refine.onchange=()=>invalidate();const refineLabel=el("label"," Use 2D correlations to refine assignments");refineLabel.prepend(refine);form.append(refineLabel);
   const calibrated=el("input");calibrated.type="checkbox";const label=el("label"," Use calibrated proton counts in matching");label.prepend(calibrated);form.append(label);
   const confirm=el("input");confirm.type="checkbox";const conf=el("label"," I confirm these records are experimental, from the same sample, and axes are correct.");conf.prepend(confirm);form.append(conf);
   const tolerances={};
@@ -46,26 +48,41 @@ export function evidencePanel(root,getProject){
       if(cosy&&!h)throw Error("COSY comparison requires proton spectrum.");
       if(hsqc&&hsqc===cosy)throw Error("Select distinct HSQC and COSY spectra.");
       const readTol=k=>{const x=Number(tolerances[k].value);if(!Number.isFinite(x)||x<=0)throw Error("All tolerances must be positive");return x;};
-      const p=predict(document.getElementById("predictSmiles").value,document.getElementById("predictSolvent").value);
-      const matches={},cross=[];
+      const primary=document.getElementById("predictSmiles").value.trim(),solvent=document.getElementById("predictSolvent").value;
+      if(!primary)throw Error("Enter a primary SMILES in Predict & assign.");
+      const smiles=[...new Set([primary,...alternatives.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)])];
+      if(smiles.length>8)throw Error("Compare up to eight candidate structures.");
+      const input={};
       if(h){
         const regions=h.integrals||[];if(!regions.length)throw Error("Integrate individual proton resonance groups before evaluating.");
         let factor=null;
         if(calibrated.checked){const ref=regions[h.integralRef];if(!ref||!(ref.area>0)||!(h.integralTarget>0))throw Error("Calibrate an integral using Set H first.");factor=h.integralTarget/ref.area;}
-        matches.h=matchSignals(regions.map(q=>({ppm:(q.lo+q.hi)/2,h:factor!==null&&q.area>0?q.area*factor:null,lo:q.lo,hi:q.hi})),p.proton,{tolerance:readTol("h"),integrals:calibrated.checked});
+        input.h=regions.map(q=>({ppm:(q.lo+q.hi)/2,h:factor!==null&&q.area>0?q.area*factor:null,lo:q.lo,hi:q.hi}));
       }
-      if(c){if(!c.peaks?.length)throw Error("Pick carbon resonances first.");matches.c=matchSignals(c.peaks.map(q=>({ppm:q.ppm})),p.carbon,{tolerance:readTol("c")});}
-      const crossOpts={hTolerance:readTol("h2"),cTolerance:readTol("c2")};
-      if(hsqc){if(!hsqc.peaks?.length)throw Error("Pick HSQC cross-peaks first.");cross.push(checkCorrelations(hsqc.peaks,matches.h,matches.c,p.hsqc,{kind:"HSQC",...crossOpts}));}
-      if(cosy){if(!cosy.peaks?.length)throw Error("Pick COSY cross-peaks first.");cross.push(checkCorrelations(cosy.peaks,matches.h,matches.h,p.cosy,{kind:"COSY",...crossOpts}));}
-      report={version:1,smiles:p.smiles,solvent:p.solvent,records:Object.fromEntries(Object.entries(selected).filter(([,v])=>v).map(([k,v])=>[k,spectrumInfo(v)])),matches,cross,warnings:["Heuristic topology predictions, not probabilities or proof of identity.","One-to-one model assumes resolved groups; overlapping groups and missing/exchangeable signals may be unmatched.","Integral midpoint approximates chemical shift.","2D evidence is checked after 1D matching; not jointly optimized. Missing predicted correlations are not scored.","Not predicted does not establish a forbidden correlation."]};
+      if(c){if(!c.peaks?.length)throw Error("Pick carbon resonances first.");input.c=c.peaks.map(q=>({ppm:q.ppm}));}
+      if(hsqc){if(!hsqc.peaks?.length)throw Error("Pick HSQC cross-peaks first.");input.hsqc=hsqc.peaks.map(q=>({ppm:q.ppm,ppm2:q.ppm2}));}
+      if(cosy){if(!cosy.peaks?.length)throw Error("Pick COSY cross-peaks first.");input.cosy=cosy.peaks.map(q=>({ppm:q.ppm,ppm2:q.ppm2}));}
+      const opts={hTolerance:readTol("h"),cTolerance:readTol("c"),h2:readTol("h2"),c2:readTol("c2"),integrals:calibrated.checked,refine:refine.checked};
+      const results=smiles.map(smiles=>{try{return {smiles,...compareEvidence(input,predict(smiles,solvent),opts)};}catch(e){return {smiles,error:e.message};}});
+      const valid=results.filter(r=>!r.error).sort((a,b)=>a.score.total-b.score.total);
+      report={version:2,solvent,primary,records:Object.fromEntries(Object.entries(selected).filter(([,v])=>v).map(([k,v])=>[k,spectrumInfo(v)])),input,settings:opts,results};
+      output.append(el("h4","Candidate comparison · lower heuristic cost is better"),table(["SMILES","Cost","1D shift cost","Integral cost","Unmatched obs / pred","2D supported / eligible","2D unresolved / unpredicted"],valid.map(r=>[r.smiles,fmt(r.score.total,2),fmt(r.score.shifts,2),fmt(r.score.integrals,2),r.score.missingObserved+" / "+r.score.missingPredicted,r.score.consistent+" / "+r.constraints,r.score.unassigned2D+" / "+r.score.notPredicted])));
+      for(const r of results.filter(r=>r.error))output.append(el("p",r.smiles+": "+r.error));
+      if(!valid.length){msg.textContent="No candidates could be evaluated.";return;}
+      output.append(el("p","Cost = normalized shift residuals + integral penalty + 1.1 × unmatched observed + 0.55 × unmatched predicted + 0.8 × unsupported eligible 2D links. Weights are not calibrated. Compare only against the same input data."));
+      for(const candidate of valid){
+        const detail=el("details"),title=el("summary",candidate.smiles+" · cost "+fmt(candidate.score.total,2));detail.append(title);detail.open=candidate===valid[0];output.append(detail);
+        const {matches,cross}=candidate;
+        detail.append(el("p","1D baseline "+fmt(candidate.baseline.total,2)+" → "+fmt(candidate.score.total,2)+" · "+candidate.refinement+" · "+candidate.steps+" accepted moves"));
+        detail.append(el("p","Unique eligible 2D links: "+candidate.constraints+"; excluded "+Object.entries(candidate.excluded).map(([k,v])=>k+": "+v).join(", ")));
       for(const [k,r] of Object.entries(matches)){
-        output.append(el("h4",(k==="h"?"1H":"13C")+" · "+r.matched+"/"+r.rows.length+" observed groups matched"),table(["Observed δ","Predicted δ","Δ ppm","Atom IDs","H error","Other candidates"],r.rows.map(q=>[fmt(q.observed.ppm),fmt(q.match?.expectedPpm),fmt(q.match?.delta),q.match?.atoms.join(", ")||"Unmatched",fmt(q.match?.hError,2),q.alternatives.map(a=>a.atoms.join(",")+(q.match&&a.cost<=q.match.cost+.15?"*":"")).join("; ")||"—"])));
-        output.append(el("p","Unmatched predicted groups: "+(r.unmatchedPredicted.map(q=>q.atomIds.join(",")+" ("+fmt(q.ppm)+")").join("; ")||"none")));
+        detail.append(el("h4",(k==="h"?"1H":"13C")+" · "+r.matched+"/"+r.rows.length+" observed groups matched"),table(["Observed δ","Predicted δ","Δ ppm","Atom IDs","H error","Other candidates"],r.rows.map(q=>[fmt(q.observed.ppm),fmt(q.match?.expectedPpm),fmt(q.match?.delta),(q.match?.atoms.join(", ")||"Unmatched")+(q.changed?" (refined)":""),fmt(q.match?.hError,2),q.alternatives.map(a=>a.atoms.join(",")+(q.match&&a.cost<=q.match.cost+.15?"*":"")).join("; ")||"—"])));
+        detail.append(el("p","Unmatched predicted groups: "+(r.unmatchedPredicted.map(q=>q.atomIds.join(",")+" ("+fmt(q.ppm)+")").join("; ")||"none")));
       }
-      for(const r of cross)output.append(el("h4",r.kind),el("p",Object.entries(r.counts).map(([k,v])=>k+": "+v).join(" · ")),table(["F2 ppm","F1 ppm","Evidence"],r.rows.map(q=>[fmt(q.ppm),fmt(q.ppm2),q.status])));
-      output.append(el("p","* Nearby alternatives are heuristic local cost comparisons, not global uncertainty estimates."),...report.warnings.map(w=>el("small",w)));
-      save.disabled=false;msg.textContent="Evidence snapshot created. No assignments changed.";
+      for(const r of cross)detail.append(el("h4",r.kind),el("p",Object.entries(r.counts).map(([k,v])=>k+": "+v).join(" · ")),table(["F2 ppm","F1 ppm","Evidence"],r.rows.map(q=>[fmt(q.ppm),fmt(q.ppm2),q.status])));
+      detail.append(el("p","* Nearby alternatives are heuristic local cost comparisons, not global uncertainty estimates."),...candidate.warnings.map(w=>el("p",w)));
+      }
+      save.disabled=false;msg.textContent="Compared "+valid.length+" candidate(s). No assignments changed.";
     }catch(e){invalidate();msg.textContent=e.message;}
   };
   save.onclick=()=>{if(!report)return;const a=el("a"),u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));a.href=u;a.download="shiftlab-structure-evidence.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
